@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clinical Intelligence Co-pilot — Cardiology Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --navy:       #0B1629;
+  --navy-mid:   #132035;
+  --navy-light: #1C2F4A;
+  --navy-border:#243550;
+  --teal:       #0EA5C8;
+  --teal-dim:   #0E7A96;
+  --teal-glow:  rgba(14,165,200,0.15);
+  --amber:      #F59E0B;
+  --amber-dim:  rgba(245,158,11,0.15);
+  --red:        #EF4444;
+  --red-dim:    rgba(239,68,68,0.12);
+  --green:      #10B981;
+  --green-dim:  rgba(16,185,129,0.12);
+  --white:      #FFFFFF;
+  --text-primary: #E2EAF4;
+  --text-mid:   #7A9CBE;
+  --text-dim:   #445A75;
+  --ai-bg:      #0D1E35;
+  --ai-border:  #1A7A96;
+  --ai-glow:    rgba(14,165,200,0.25);
+}
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--navy);
+  color: var(--text-primary);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── TOPBAR ── */
+.topbar {
+  background: var(--navy-mid);
+  border-bottom: 1px solid var(--navy-border);
+  padding: 0 1.5rem;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 200;
+}
+.topbar-left { display: flex; align-items: center; gap: 1.5rem; }
+.topbar-logo {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: var(--white);
+  letter-spacing: 0.02em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.logo-dot { width: 8px; height: 8px; background: var(--teal); border-radius: 50%; box-shadow: 0 0 8px var(--teal); }
+.topbar-nav { display: flex; gap: 0; }
+.nav-item {
+  padding: 0 14px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  font-size: 0.78rem;
+  color: var(--text-mid);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+}
+.nav-item.active { color: var(--teal); border-bottom-color: var(--teal); }
+.nav-item:hover { color: var(--text-primary); }
+.topbar-right { display: flex; align-items: center; gap: 1rem; }
+.specialist-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--navy-light);
+  border: 1px solid var(--navy-border);
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  color: var(--text-mid);
+}
+.specialist-dot { width: 6px; height: 6px; background: var(--green); border-radius: 50%; box-shadow: 0 0 6px var(--green); }
+
+/* AI badge */
+.ai-active-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(14,165,200,0.1);
+  border: 1px solid var(--ai-border);
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 0.72rem;
+  color: var(--teal);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.ai-pulse {
+  width: 6px; height: 6px;
+  background: var(--teal);
+  border-radius: 50%;
+  animation: aiPulse 2s infinite;
+}
+@keyframes aiPulse {
+  0%,100%{ box-shadow: 0 0 0 0 rgba(14,165,200,0.4); }
+  50%{ box-shadow: 0 0 0 5px rgba(14,165,200,0); }
+}
+
+/* ── SUBBAR ── */
+.subbar {
+  background: var(--navy-mid);
+  border-bottom: 1px solid var(--navy-border);
+  padding: 8px 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.subbar-title {
+  font-family: 'Syne', sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--white);
+}
+.subbar-meta {
+  font-size: 0.73rem;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+.subbar-right { display: flex; gap: 0.75rem; align-items: center; }
+.filter-chip {
+  background: var(--navy-light);
+  border: 1px solid var(--navy-border);
+  border-radius: 5px;
+  padding: 4px 12px;
+  font-size: 0.74rem;
+  color: var(--text-mid);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.filter-chip.active { background: rgba(14,165,200,0.1); border-color: var(--teal-dim); color: var(--teal); }
+
+/* ── MAIN GRID ── */
+.main {
+  padding: 1.25rem 1.5rem;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 1rem;
+}
+
+/* ── CARDS ── */
+.card {
+  background: var(--navy-mid);
+  border: 1px solid var(--navy-border);
+  border-radius: 10px;
+  padding: 1.1rem;
+  position: relative;
+  transition: border-color 0.25s;
+}
+.card:hover { border-color: var(--navy-border); }
+.card.hoverable { cursor: default; }
+.card.hoverable:hover { border-color: var(--teal-dim); }
+
+.card-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.card-label-right { display: flex; align-items: center; gap: 6px; }
+.hint-icon {
+  width: 16px; height: 16px;
+  background: rgba(14,165,200,0.1);
+  border: 1px solid var(--ai-border);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  color: var(--teal);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.card.hoverable:hover .hint-icon { opacity: 1; }
+
+.metric-value {
+  font-family: 'Syne', sans-serif;
+  font-size: 2.2rem;
+  font-weight: 700;
+  color: var(--white);
+  line-height: 1;
+  margin-bottom: 4px;
+}
+.metric-unit {
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--text-mid);
+  margin-left: 2px;
+}
+.metric-delta {
+  font-size: 0.75rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+.delta-up   { color: var(--red); }
+.delta-down { color: var(--green); }
+.delta-flat { color: var(--text-dim); }
+.delta-arrow { font-size: 0.85rem; }
+
+/* Status indicator */
+.status-bar {
+  height: 3px;
+  border-radius: 2px;
+  margin-top: 10px;
+  background: var(--navy-border);
+  overflow: hidden;
+}
+.status-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.8s ease;
+}
+
+/* ── CHART CARDS ── */
+.chart-title {
+  font-family: 'Syne', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 3px;
+}
+.chart-sub {
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  margin-bottom: 12px;
+}
+.chart-wrap {
+  position: relative;
+}
+
+/* ── PATIENT TABLE ── */
+.patient-table { width: 100%; border-collapse: collapse; }
+.patient-table th {
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0 8px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--navy-border);
+}
+.patient-table td {
+  padding: 8px;
+  font-size: 0.76rem;
+  color: var(--text-primary);
+  border-bottom: 1px solid rgba(36,53,80,0.5);
+}
+.patient-table tr:last-child td { border-bottom: none; }
+.risk-badge {
+  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+.risk-high   { background: var(--red-dim);   color: var(--red);   }
+.risk-med    { background: var(--amber-dim);  color: var(--amber); }
+.risk-low    { background: var(--green-dim);  color: var(--green); }
+
+/* ── AI TOOLTIP ── */
+.ai-tooltip {
+  position: fixed;
+  width: 320px;
+  background: var(--ai-bg);
+  border: 1px solid var(--ai-border);
+  border-radius: 12px;
+  padding: 0;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.5), 0 0 0 1px rgba(14,165,200,0.1), 0 0 30px rgba(14,165,200,0.08);
+  z-index: 1000;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(6px) scale(0.98);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  overflow: hidden;
+}
+.ai-tooltip.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.tooltip-header {
+  background: rgba(14,165,200,0.08);
+  border-bottom: 1px solid rgba(14,165,200,0.15);
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tooltip-ai-icon {
+  width: 22px; height: 22px;
+  background: rgba(14,165,200,0.15);
+  border: 1px solid var(--ai-border);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+.tooltip-title {
+  font-family: 'Syne', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--teal);
+}
+.tooltip-subtitle { font-size: 0.65rem; color: var(--text-dim); margin-top: 1px; }
+
+.tooltip-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+
+.tooltip-section {}
+.tooltip-section-label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--text-dim);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.tooltip-text {
+  font-size: 0.78rem;
+  color: var(--text-primary);
+  line-height: 1.6;
+}
+.tooltip-highlight {
+  background: rgba(14,165,200,0.08);
+  border-left: 2px solid var(--teal);
+  padding: 7px 10px;
+  border-radius: 0 6px 6px 0;
+  font-size: 0.76rem;
+  color: var(--text-primary);
+  line-height: 1.55;
+  font-style: italic;
+}
+.tooltip-action {
+  background: rgba(245,158,11,0.08);
+  border: 1px solid rgba(245,158,11,0.2);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 0.75rem;
+  color: var(--amber);
+  line-height: 1.5;
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.tooltip-good {
+  background: rgba(16,185,129,0.08);
+  border: 1px solid rgba(16,185,129,0.2);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 0.75rem;
+  color: var(--green);
+  line-height: 1.5;
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.tooltip-footer {
+  border-top: 1px solid rgba(14,165,200,0.1);
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.tooltip-powered {
+  font-size: 0.62rem;
+  color: var(--text-dim);
+  font-style: italic;
+}
+.tooltip-metric-name {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--teal);
+  font-family: 'DM Mono', monospace;
+}
+
+/* ── HOVER HINT ── */
+.hover-hint {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(14,165,200,0.1);
+  border: 1px solid var(--ai-border);
+  border-radius: 20px;
+  padding: 8px 20px;
+  font-size: 0.76rem;
+  color: var(--teal);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  animation: hintFloat 3s ease-in-out infinite;
+  z-index: 50;
+}
+@keyframes hintFloat {
+  0%,100%{ transform: translateX(-50%) translateY(0); }
+  50%{ transform: translateX(-50%) translateY(-4px); }
+}
+.hint-fade { animation: hintFadeOut 0.5s ease forwards; }
+@keyframes hintFadeOut { to { opacity: 0; pointer-events: none; } }
+
+/* Grid positions */
+.col-2  { grid-column: span 2; }
+.col-3  { grid-column: span 3; }
+.col-4  { grid-column: span 4; }
+.col-6  { grid-column: span 6; }
+.col-8  { grid-column: span 8; }
+.col-12 { grid-column: span 12; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--navy-border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="topbar-logo"><div class="logo-dot"></div> Waikato Hospital · Clinical Analytics</div>
+    <div class="topbar-nav">
+      <div class="nav-item active">Cardiology Overview</div>
+      <div class="nav-item">Patient Cohort</div>
+      <div class="nav-item">Outcomes</div>
+      <div class="nav-item">Benchmarks</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="specialist-badge"><div class="specialist-dot"></div> Dr. R. Mehta · Cardiologist</div>
+    <div class="ai-active-badge"><div class="ai-pulse"></div> Intelligence · Active</div>
+  </div>
+</div>
+
+<!-- SUBBAR -->
+<div class="subbar">
+  <div>
+    <div class="subbar-title">Cardiology Service — Monthly Performance Overview</div>
+    <div class="subbar-meta">Waikato Hospital · Q1 2026 · Data refreshed 06:00 today · 847 active patients</div>
+  </div>
+  <div class="subbar-right">
+    <div class="filter-chip active">Q1 2026</div>
+    <div class="filter-chip">Q4 2025</div>
+    <div class="filter-chip">12 Month</div>
+    <div class="filter-chip">Export</div>
+  </div>
+</div>
+
+<!-- MAIN GRID -->
+<div class="main">
+
+  <!-- KPI 1: 30-day readmission -->
+  <div class="card col-2 hoverable" data-metric="readmission">
+    <div class="card-label">30-Day Readmission <div class="card-label-right"><div class="hint-icon">✦</div></div></div>
+    <div class="metric-value">8.4<span class="metric-unit">%</span></div>
+    <div class="metric-delta delta-up"><span class="delta-arrow">↑</span> +1.2% vs last quarter</div>
+    <div class="status-bar"><div class="status-fill" style="width:84%;background:var(--red)"></div></div>
+  </div>
+
+  <!-- KPI 2: Mean LOS -->
+  <div class="card col-2 hoverable" data-metric="los">
+    <div class="card-label">Mean LOS (days) <div class="card-label-right"><div class="hint-icon">✦</div></div></div>
+    <div class="metric-value">4.2<span class="metric-unit">d</span></div>
+    <div class="metric-delta delta-down"><span class="delta-arrow">↓</span> −0.3d vs last quarter</div>
+    <div class="status-bar"><div class="status-fill" style="width:60%;background:var(--amber)"></div></div>
+  </div>
+
+  <!-- KPI 3: MACE rate -->
+  <div class="card col-2 hoverable" data-metric="mace">
+    <div class="card-label">MACE Rate <div class="card-label-right"><div class="hint-icon">✦</div></div></div>
+    <div class="metric-value">3.1<span class="metric-unit">%</span></div>
+    <div class="metric-delta delta-down"><span class="delta-arrow">↓</span> −0.4% vs last quarter</div>
+    <div class="status-bar"><div class="status-fill" style="width:31%;background:var(--green)"></div></div>
+  </div>
+
+  <!-- KPI 4: Echo wait -->
+  <div class="card col-2 hoverable" data-metric="echo">
+    <div class="card-label">Echo Wait (days) <div class="card-label-right"><div class="hint-icon">✦</div></div></div>
+    <div class="metric-value">18<span class="metric-unit">d</span></div>
+    <div class="metric-delta delta-up"><span class="delta-arrow">↑</span> +4d vs last quarter</div>
+    <div class="status-bar"><div class="status-fill" style="width:75%;background:var(--amber)"></div></div>
+  </div>
+
+  <!-- KPI 5: Cath lab utilisation -->
+  <div class="card col-2 hoverable" data-metric="cath">
+    <div class="card-label">Cath Lab Utilisation <div class="card-label-right"><div class="hint-icon">✦</div></div></div>
+    <div class="metric-value">91<span class="metric-unit">%</span></div>
+    <div class="metric-delta delta-up"><span class="delta-arrow">↑</span> +3% vs last quarter</div>
+    <div class="status-bar"><div class="status-fill" style="width:91%;background:var(--red)"></div></div>
+  </div>
+
+  <!-- KPI 6: Mortality index -->
+  <div class="card col-2 hoverable" data-metric="mortality">
+    <div class="card-label">SMR (Mortality Index) <div class="card-label-right"><div class="hint-icon">✦</div></div></div>
+    <div class="metric-value">0.87</div>
+    <div class="metric-delta delta-down"><span class="delta-arrow">↓</span> Favourable vs expected</div>
+    <div class="status-bar"><div class="status-fill" style="width:87%;background:var(--green)"></div></div>
+  </div>
+
+  <!-- Chart 1: Admissions trend -->
+  <div class="card col-6 hoverable" data-metric="admissions-trend">
+    <div class="card-label">Monthly Admissions & Readmissions <div class="card-label-right"><div class="hint-icon">✦</div></div></div>
+    <div class="chart-sub">Acute cardiac admissions vs 30-day readmission count · Jan 2025 – Mar 2026</div>
+    <div class="chart-wrap" style="height:200px"><canvas id="admissionsChart"></canvas></div>
+  </div>
+
+  <!-- Chart 2: Case mix -->
+  <div class="card col-3 hoverable" data-metric="casemix">
+    <div class="card-label">Case Mix Distribution <div class="card-label-right"><div class="hint-icon">✦</div></div></div>
+    <div class="chart-sub">By primary diagnosis · Q1 2026</div>
+    <div class="chart-wrap" style="height:200px"><canvas id="casemixChart"></canvas></div>
+  </div>
+
+  <!-- Chart 3: LOS distribution -->
+  <div class="card col-3 hoverable" data-metric="los-dist">
+    <div class="card-label">LOS Distribution <div class="card-label-right"><div class="hint-icon">✦</div></div></div>
+    <div class="chart-sub">Days in hospital · current quarter</div>
+    <div class="chart-wrap" style="height:200px"><canvas id="losChart"></canvas></div>
+  </div>
+
+  <!-- Chart 4: Risk stratification -->
+  <div class="card col-4 hoverable" data-metric="risk-strat">
+    <div class="card-label">Patient Risk Stratification Trend <div class="card-label-right"><div class="hint-icon">✦</div></div></div>
+    <div class="chart-sub">High / Medium / Low risk patients by month</div>
+    <div class="chart-wrap" style="height:180px"><canvas id="riskChart"></canvas></div>
+  </div>
+
+  <!-- Chart 5: Benchmark -->
+  <div class="card col-4 hoverable" data-metric="benchmark">
+    <div class="card-label">National Benchmark Comparison <div class="card-label-right"><div class="hint-icon">✦</div></div></div>
+    <div class="chart-sub">Waikato vs NZ average — key indicators</div>
+    <div class="chart-wrap" style="height:180px"><canvas id="benchmarkChart"></canvas></div>
+  </div>
+
+  <!-- Patient table -->
+  <div class="card col-4 hoverable" data-metric="high-risk">
+    <div class="card-label">High Risk Patients — Attention Required <div class="card-label-right"><div class="hint-icon">✦</div></div></div>
+    <table class="patient-table">
+      <thead>
+        <tr>
+          <th>Patient</th>
+          <th>Diagnosis</th>
+          <th>Risk</th>
+          <th>LOS</th>
+          <th>Flag</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>M.T. · 71</td><td>STEMI</td><td><span class="risk-badge risk-high">High</span></td><td>7d</td><td style="color:var(--red);font-size:0.7rem">Readmit risk</td></tr>
+        <tr><td>B.K. · 65</td><td>HF-rEF</td><td><span class="risk-badge risk-high">High</span></td><td>5d</td><td style="color:var(--amber);font-size:0.7rem">Echo pending</td></tr>
+        <tr><td>P.W. · 58</td><td>AF</td><td><span class="risk-badge risk-med">Med</span></td><td>3d</td><td style="color:var(--text-dim);font-size:0.7rem">Anticoag review</td></tr>
+        <tr><td>A.N. · 79</td><td>NSTEMI</td><td><span class="risk-badge risk-high">High</span></td><td>6d</td><td style="color:var(--red);font-size:0.7rem">Cath lab queue</td></tr>
+        <tr><td>L.R. · 63</td><td>Valve</td><td><span class="risk-badge risk-low">Low</span></td><td>4d</td><td style="color:var(--green);font-size:0.7rem">For discharge</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<!-- HOVER HINT -->
+<div class="hover-hint" id="hoverHint">
+  <span>✦</span> Hover over any metric or chart to activate Clinical Intelligence
+</div>
+
+<!-- AI TOOLTIP -->
+<div class="ai-tooltip" id="aiTooltip">
+  <div class="tooltip-header">
+    <div class="tooltip-ai-icon">✦</div>
+    <div>
+      <div class="tooltip-title">Clinical Intelligence</div>
+      <div class="tooltip-subtitle" id="tooltip-metric-label">Loading…</div>
+    </div>
+  </div>
+  <div class="tooltip-body" id="tooltip-body"></div>
+  <div class="tooltip-footer">
+    <div class="tooltip-powered">Powered by Referral Intelligence Co-pilot · v0.1</div>
+    <div class="tooltip-metric-name" id="tooltip-metric-code"></div>
+  </div>
+</div>
+
+<script>
+// ── INTELLIGENCE DATA ─────────────────────────────────────────────────────────
+const intelligence = {
+  'readmission': {
+    label: '30-Day Readmission Rate',
+    code: 'CARD.READMIT.30D',
+    what: '8.4% means that 8 in every 100 patients discharged from your cardiology service are returning within 30 days. This is above the NZ national benchmark of 7.1% for cardiac services.',
+    insight: 'The 1.2% rise this quarter is statistically significant. This pattern typically signals either premature discharge pressure or insufficient post-discharge follow-up — not a reflection of inpatient care quality.',
+    action: { type: 'warn', text: 'Check if the rise correlates with the recent LOS reduction. Patients discharged 0.3 days earlier may not be clinically ready. Cross-reference with the HF-rEF cohort specifically.' }
+  },
+  'los': {
+    label: 'Mean Length of Stay',
+    code: 'CARD.LOS.MEAN',
+    what: 'Average time from admission to discharge across all cardiac patients this quarter. At 4.2 days, your service is performing slightly above the NZ cardiac average of 4.0 days.',
+    insight: 'The 0.3-day reduction looks like an improvement — but read alongside the readmission rate increase, it may reflect discharge pressure rather than efficiency gains. These two metrics need to be interpreted together.',
+    action: { type: 'warn', text: 'Flag this relationship to your team. A shorter LOS paired with rising readmissions is a system signal worth investigating before celebrating the LOS improvement.' }
+  },
+  'mace': {
+    label: 'MACE Rate',
+    code: 'CARD.MACE.Q1',
+    what: 'MACE = Major Adverse Cardiac Events: composite of death, heart attack, and stroke within 30 days of a cardiac procedure or admission. At 3.1%, this is within the expected range for a service of this acuity.',
+    insight: 'The 0.4% reduction is a genuinely positive clinical signal. This is one of the most outcome-sensitive indicators in cardiology — improvements here reflect real patient benefit.',
+    action: { type: 'good', text: 'This is a metric worth reporting upward. A 0.4% MACE reduction at this volume translates to approximately 3–4 fewer major events this quarter. That\'s meaningful.' }
+  },
+  'echo': {
+    label: 'Echocardiogram Wait Time',
+    code: 'CARD.ECHO.WAIT',
+    what: 'Average days from echo referral to completed scan. At 18 days, this has risen 4 days from last quarter — now exceeding the recommended 14-day standard for non-urgent cardiac imaging.',
+    insight: 'An 18-day echo wait creates downstream pressure. GPs cannot complete cardiology referrals without recent echo results — meaning this single bottleneck may be contributing to referral declines or delays.',
+    action: { type: 'warn', text: 'Cross-reference with the echo request volume in patient records. If demand has risen without capacity change, this needs to be escalated to service management before the wait extends further.' }
+  },
+  'cath': {
+    label: 'Catheterisation Lab Utilisation',
+    code: 'CARD.CATH.UTIL',
+    what: 'Percentage of available cath lab procedural slots that were used this quarter. At 91%, the lab is operating near maximum capacity. International benchmarks suggest 85–88% as optimal — above that, emergency access is compromised.',
+    insight: 'A 91% utilisation rate sounds like good efficiency — but it leaves almost no buffer for urgent or emergency cases. Any surge in acute presentations could create dangerous scheduling pressure.',
+    action: { type: 'warn', text: 'If this exceeds 92% next quarter, escalate to clinical leadership. The system is one acute surge away from having no emergency slot availability.' }
+  },
+  'mortality': {
+    label: 'Standardised Mortality Ratio',
+    code: 'CARD.SMR',
+    what: 'SMR compares your actual deaths to the number statistically expected given your patient complexity. An SMR of 0.87 means your service had 13% fewer deaths than expected — a strong result.',
+    insight: 'This is the headline safety metric for cardiology. Below 1.0 is favourable, and 0.87 is genuinely good performance. This should be your anchor metric in any service review or funding conversation.',
+    action: { type: 'good', text: 'Document and report this. SMR below 0.9 sustained over multiple quarters is publishable and citable in funding applications or accreditation reviews.' }
+  },
+  'admissions-trend': {
+    label: 'Admissions & Readmissions Trend',
+    code: 'CARD.TREND.ADM',
+    what: 'The blue bars show total monthly admissions — broadly stable around 65–75 per month. The red line tracks readmissions — note the upward creep in the last three months.',
+    insight: 'Stable admissions with rising readmissions is the classic signature of discharge pressure or community follow-up failure — not a surge in disease burden. The system is returning the same patients, not admitting more new ones.',
+    action: { type: 'warn', text: 'Investigate the Q4 2025 cohort specifically. If the readmission spike started in October, look at what changed in discharge protocols or community cardiology capacity at that time.' }
+  },
+  'casemix': {
+    label: 'Case Mix Distribution',
+    code: 'CARD.CASEMIX.Q1',
+    what: 'Breakdown of primary diagnoses across your Q1 admissions. Heart failure (HF) and acute coronary syndrome (ACS) together represent 58% of your workload — consistent with national cardiac service profiles.',
+    insight: 'The proportion of heart failure cases (31%) is slightly higher than the NZ average of 27%. This may reflect an ageing catchment population or improving referral pathways for chronic HF management.',
+    action: { type: 'good', text: 'If HF is growing as a proportion, consider whether your service has a structured HF management programme. Services with formal HF clinics consistently show lower readmission rates for this cohort.' }
+  },
+  'los-dist': {
+    label: 'Length of Stay Distribution',
+    code: 'CARD.LOS.DIST',
+    what: 'Distribution of individual patient stay lengths. The spike at 1–2 days reflects day procedure cases (primarily cath lab). The long tail beyond 7 days represents complex or deteriorating patients.',
+    insight: 'The tail beyond 7 days (approximately 12% of cases) is disproportionately driving your mean LOS. These outliers — typically complex HF or post-STEMI patients — are where targeted intervention would have the greatest impact on your average.',
+    action: { type: 'warn', text: 'Rather than trying to reduce LOS across all patients, focus review on the 7+ day cohort. Even moving 5% of those to 6 days would improve your mean by 0.2–0.3 days.' }
+  },
+  'risk-strat': {
+    label: 'Risk Stratification Trend',
+    code: 'CARD.RISK.TREND',
+    what: 'Monthly breakdown of admitted patients by risk tier (High / Medium / Low) using the GRACE scoring model. High-risk patients require intensive monitoring and have higher resource consumption.',
+    insight: 'The proportion of high-risk patients has grown from 28% to 34% over six months. This is a clinically important shift — it means your service is becoming more complex, which should be reflected in staffing ratios and funding calculations.',
+    action: { type: 'warn', text: 'This trend is your strongest argument for additional resourcing. A 6-point rise in high-risk case proportion over 6 months is significant and fundable. Bring this data to your next operational review.' }
+  },
+  'benchmark': {
+    label: 'National Benchmark Comparison',
+    code: 'CARD.BENCH.NZ',
+    what: 'Waikato cardiology performance against NZ national averages across five key indicators. Green = performing better than average, red = below average.',
+    insight: 'Your service outperforms nationally on MACE rate and SMR — the two most clinically meaningful metrics. The underperformance on readmission rate and echo wait time are operational rather than clinical failures.',
+    action: { type: 'good', text: 'Lead with MACE and SMR in external reporting. The operational metrics (readmission, echo wait) are improvable with targeted intervention — but they shouldn\'t overshadow genuinely strong clinical outcomes.' }
+  },
+  'high-risk': {
+    label: 'High Risk Patient List',
+    code: 'CARD.HIGHRISK.NOW',
+    what: 'Current inpatients flagged for elevated readmission or deterioration risk based on diagnosis, LOS, and pending actions. These patients require proactive review before discharge.',
+    insight: 'Three of five patients have flags that are time-sensitive: M.T. has a readmission risk profile consistent with post-STEMI patients without formal cardiac rehabilitation referral. B.K.\'s pending echo is now day 5 — beyond standard protocol.',
+    action: { type: 'warn', text: 'B.K. (HF-rEF, echo pending day 5) should be prioritised today. Delayed echo in a heart failure patient with reduced ejection fraction directly affects discharge planning and medication titration.' }
+  }
+};
+
+// ── CHARTS ────────────────────────────────────────────────────────────────────
+const chartDefaults = {
+  plugins: { legend: { display: false }, tooltip: {
+    backgroundColor: '#0D1E35', titleColor: '#0EA5C8', bodyColor: '#7A9CBE', padding: 10,
+    borderColor: '#1A7A96', borderWidth: 1
+  }},
+  scales: {
+    x: { grid: { color: 'rgba(36,53,80,0.6)' }, ticks: { color: '#445A75', font: { family: 'DM Sans', size: 10 } } },
+    y: { grid: { color: 'rgba(36,53,80,0.6)' }, ticks: { color: '#445A75', font: { family: 'DM Sans', size: 10 } } }
+  }
+};
+
+// Admissions trend
+new Chart(document.getElementById('admissionsChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar'],
+    datasets: [
+      { type: 'bar', data: [68,72,65,70,74,69,71,73,68,72,75,70,73,71,69], backgroundColor: 'rgba(14,165,200,0.25)', borderColor: '#0EA5C8', borderWidth: 1, borderRadius: 3 },
+      { type: 'line', data: [5,5,4,5,5,5,6,5,6,7,7,7,8,8,8], borderColor: '#EF4444', backgroundColor: 'rgba(239,68,68,0.05)', borderWidth: 2, pointRadius: 3, pointBackgroundColor: '#EF4444', tension: 0.3, yAxisID: 'y2' }
+    ]
+  },
+  options: { ...chartDefaults, responsive: true, maintainAspectRatio: false,
+    scales: { ...chartDefaults.scales, y2: { position: 'right', grid: { drawOnChartArea: false }, ticks: { color: '#EF4444', font: { family: 'DM Sans', size: 10 } } } }
+  }
+});
+
+// Case mix doughnut
+new Chart(document.getElementById('casemixChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Heart Failure', 'ACS/MI', 'AF/Arrhythmia', 'Valve Disease', 'Other'],
+    datasets: [{ data: [31, 27, 18, 12, 12], backgroundColor: ['#0EA5C8','#0E7A96','#1C2F4A','#7A9CBE','#243550'], borderWidth: 0 }]
+  },
+  options: { responsive: true, maintainAspectRatio: false, cutout: '68%',
+    plugins: { legend: { display: true, position: 'bottom', labels: { color: '#7A9CBE', font: { family: 'DM Sans', size: 10 }, padding: 8, boxWidth: 10 } },
+      tooltip: { backgroundColor: '#0D1E35', titleColor: '#0EA5C8', bodyColor: '#7A9CBE', padding: 10, borderColor: '#1A7A96', borderWidth: 1 }
+    }
+  }
+});
+
+// LOS distribution
+new Chart(document.getElementById('losChart'), {
+  type: 'bar',
+  data: {
+    labels: ['1d','2d','3d','4d','5d','6d','7d','8d+'],
+    datasets: [{ data: [18,24,28,16,8,4,2,12], backgroundColor: (ctx) => {
+      const v = ctx.raw;
+      if (v >= 20) return 'rgba(14,165,200,0.6)';
+      if (v >= 10) return 'rgba(245,158,11,0.5)';
+      return 'rgba(239,68,68,0.5)';
+    }, borderRadius: 3 }]
+  },
+  options: { ...chartDefaults, responsive: true, maintainAspectRatio: false }
+});
+
+// Risk stratification stacked bar
+new Chart(document.getElementById('riskChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Oct','Nov','Dec','Jan','Feb','Mar'],
+    datasets: [
+      { label: 'High', data: [28,30,30,32,33,34], backgroundColor: 'rgba(239,68,68,0.7)', borderRadius: 2 },
+      { label: 'Medium', data: [45,44,43,42,42,41], backgroundColor: 'rgba(245,158,11,0.5)', borderRadius: 2 },
+      { label: 'Low', data: [27,26,27,26,25,25], backgroundColor: 'rgba(14,165,200,0.3)', borderRadius: 2 }
+    ]
+  },
+  options: { ...chartDefaults, responsive: true, maintainAspectRatio: false,
+    plugins: { ...chartDefaults.plugins, legend: { display: true, position: 'bottom', labels: { color: '#7A9CBE', font: { family: 'DM Sans', size: 10 }, padding: 8, boxWidth: 10 } } },
+    scales: { ...chartDefaults.scales, x: { ...chartDefaults.scales.x, stacked: true }, y: { ...chartDefaults.scales.y, stacked: true } }
+  }
+});
+
+// Benchmark radar-style bar
+new Chart(document.getElementById('benchmarkChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Readmit%', 'LOS', 'MACE%', 'Echo Wait', 'SMR'],
+    datasets: [
+      { label: 'Waikato', data: [8.4, 4.2, 3.1, 18, 0.87], backgroundColor: 'rgba(14,165,200,0.5)', borderColor: '#0EA5C8', borderWidth: 1, borderRadius: 3 },
+      { label: 'NZ Avg',  data: [7.1, 4.0, 3.5, 14, 1.00], backgroundColor: 'rgba(122,156,190,0.2)', borderColor: '#7A9CBE', borderWidth: 1, borderRadius: 3 }
+    ]
+  },
+  options: { ...chartDefaults, responsive: true, maintainAspectRatio: false,
+    plugins: { ...chartDefaults.plugins, legend: { display: true, position: 'bottom', labels: { color: '#7A9CBE', font: { family: 'DM Sans', size: 10 }, padding: 8, boxWidth: 10 } } }
+  }
+});
+
+// ── TOOLTIP LOGIC ─────────────────────────────────────────────────────────────
+const tooltip = document.getElementById('aiTooltip');
+const hoverHint = document.getElementById('hoverHint');
+let hintDismissed = false;
+let activeCard = null;
+let hideTimer = null;
+
+function buildTooltipBody(data) {
+  let html = '';
+  html += `<div class="tooltip-section">
+    <div class="tooltip-section-label">What this measures</div>
+    <div class="tooltip-text">${data.what}</div>
+  </div>`;
+  html += `<div class="tooltip-highlight">${data.insight}</div>`;
+  if (data.action.type === 'warn') {
+    html += `<div class="tooltip-action"><span>⚠</span><span>${data.action.text}</span></div>`;
+  } else {
+    html += `<div class="tooltip-good"><span>✓</span><span>${data.action.text}</span></div>`;
+  }
+  return html;
+}
+
+function showTooltip(card, e) {
+  const metricKey = card.dataset.metric;
+  const data = intelligence[metricKey];
+  if (!data) return;
+
+  document.getElementById('tooltip-metric-label').textContent = data.label;
+  document.getElementById('tooltip-metric-code').textContent = data.code;
+  document.getElementById('tooltip-body').innerHTML = buildTooltipBody(data);
+
+  positionTooltip(e);
+  tooltip.classList.add('visible');
+
+  if (!hintDismissed) {
+    hoverHint.classList.add('hint-fade');
+    hintDismissed = true;
+  }
+}
+
+function positionTooltip(e) {
+  const tw = 320, th = 280;
+  const vw = window.innerWidth, vh = window.innerHeight;
+  let x = e.clientX + 16;
+  let y = e.clientY + 16;
+  if (x + tw > vw - 20) x = e.clientX - tw - 16;
+  if (y + th > vh - 20) y = e.clientY - th - 16;
+  tooltip.style.left = x + 'px';
+  tooltip.style.top  = y + 'px';
+}
+
+function hideTooltip() {
+  tooltip.classList.remove('visible');
+}
+
+document.querySelectorAll('.card.hoverable').forEach(card => {
+  card.addEventListener('mouseenter', (e) => {
+    clearTimeout(hideTimer);
+    activeCard = card;
+    showTooltip(card, e);
+  });
+  card.addEventListener('mousemove', (e) => {
+    if (activeCard === card) positionTooltip(e);
+  });
+  card.addEventListener('mouseleave', () => {
+    activeCard = null;
+    hideTimer = setTimeout(hideTooltip, 120);
+  });
+});
+</script>
+</body>
+</html>
